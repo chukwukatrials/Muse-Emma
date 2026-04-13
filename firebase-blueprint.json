@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "SearchHistory": {
+      "title": "Search History",
+      "description": "Stores user's previous thematic studies and story syntheses.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who performed the search."
+        },
+        "inputMode": {
+          "type": "string",
+          "enum": ["books", "synthesis", "characters"],
+          "description": "The mode of input used for the search."
+        },
+        "books": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The list of books analyzed (if mode is 'books')."
+        },
+        "frameMechanic": {
+          "type": "string",
+          "description": "The frame mechanic provided (if mode is 'synthesis')."
+        },
+        "worldSystem": {
+          "type": "string",
+          "description": "The world system provided (if mode is 'synthesis')."
+        },
+        "plotInput": {
+          "type": "string",
+          "description": "The plot input provided (if mode is 'synthesis')."
+        },
+        "char1": {
+          "type": "string",
+          "description": "The first character for synthesis."
+        },
+        "char2": {
+          "type": "string",
+          "description": "The second character for synthesis."
+        },
+        "charReferenceBooks": {
+          "type": "string",
+          "description": "The reference books for character synthesis."
+        },
+        "analysisResult": {
+          "type": "string",
+          "description": "The result of the analysis."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the search was performed."
+        }
+      },
+      "required": ["userId", "inputMode", "analysisResult", "timestamp"]
+    },
+    "AnalysisCache": {
+      "title": "Analysis Cache",
+      "description": "Caches AI analysis results to save tokens and time.",
+      "type": "object",
+      "properties": {
+        "inputHash": {
+          "type": "string",
+          "description": "A unique hash of the input parameters."
+        },
+        "result": {
+          "type": "string",
+          "description": "The cached AI response."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the result was cached."
+        }
+      },
+      "required": ["inputHash", "result", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/searchHistory/{historyId}": {
+      "schema": "SearchHistory",
+      "description": "Collection of search history records."
+    },
+    "/analysisCache/{cacheId}": {
+      "schema": "AnalysisCache",
+      "description": "Collection of cached analysis results."
+    }
+  }
+}

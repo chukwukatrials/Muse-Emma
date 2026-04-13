@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: searchHistory
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required) - The UID of the user.
+    //   - inputMode: string (required) - 'books', 'synthesis', 'characters', or 'documents'.
+    //   - books: list (optional) - List of book titles.
+    //   - documents: list (optional) - List of uploaded document snippets.
+    //   - frameMechanic: string (optional) - Synthesis input.
+    //   - worldSystem: string (optional) - Synthesis input.
+    //   - plotInput: string (optional) - Synthesis input.
+    //   - userThemes: string (optional) - Book study themes.
+    //   - selectedStructure: string (optional) - Synthesis structure.
+    //   - selectedGenre: string (optional) - Synthesis genre.
+    //   - analysisResult: string (required) - The AI result.
+    //   - masterpieceResult: string (optional) - The generated masterpiece.
+    //   - timestamp: timestamp (required) - When it was created.
+    //
+    // Collection: analysisCache
+    // Document ID: auto-generated
+    // Fields:
+    //   - inputHash: string (required) - Hash of the input.
+    //   - result: string (required) - Cached AI result.
+    //   - timestamp: timestamp (required) - When it was cached.
+    //
+    // Collection: storyContexts
+    // Document ID: userId
+    // Fields:
+    //   - characters: string (optional)
+    //   - plotPoints: string (optional)
+    //   - themes: string (optional)
+    //   - updatedAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "toluchuks@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidStoryContext(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+             (data.updatedAt is timestamp || data.updatedAt == request.time) &&
+             (!('characters' in data) || data.characters is string) &&
+             (!('plotPoints' in data) || data.plotPoints is string) &&
+             (!('themes' in data) || data.themes is string);
+    }
+
+    function isValidSearchHistory(data) {
+      return data.keys().hasAll(['userId', 'inputMode', 'analysisResult', 'timestamp']) &&
+             data.userId is string &&
+             data.inputMode in ['books', 'synthesis', 'characters'] &&
+             data.analysisResult is string &&
+             (data.timestamp is timestamp || data.timestamp == request.time) &&
+             (!('books' in data) || data.books is list) &&
+             (!('frameMechanic' in data) || data.frameMechanic is string) &&
+             (!('worldSystem' in data) || data.worldSystem is string) &&
+             (!('plotInput' in data) || data.plotInput is string) &&
+             (!('userThemes' in data) || data.userThemes is string) &&
+             (!('selectedStructure' in data) || data.selectedStructure is string) &&
+             (!('selectedGenre' in data) || data.selectedGenre is string) &&
+             (!('masterpieceResult' in data) || data.masterpieceResult is string) &&
+             (!('documents' in data) || data.documents is list) &&
+             (!('char1' in data) || data.char1 is string) &&
+             (!('char2' in data) || data.char2 is string) &&
+             (!('charReferenceBooks' in data) || data.charReferenceBooks is string);
+    }
+
+    function isValidAnalysisCache(data) {
+      return data.keys().hasAll(['inputHash', 'result', 'timestamp']) &&
+             data.inputHash is string &&
+             data.result is string &&
+             (data.timestamp is timestamp || data.timestamp == request.time);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /searchHistory/{historyId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidSearchHistory(request.resource.data) && (isOwner(request.resource.data.userId) || isAdmin());
+      allow update: if isAuthenticated() && isValidSearchHistory(request.resource.data) && isOwner(resource.data.userId);
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    match /analysisCache/{cacheId} {
+      allow read: if true; // Cache is public for reading to benefit all users
+      allow create: if isAuthenticated() && isValidAnalysisCache(request.resource.data);
+      allow update: if false; // Cache is immutable
+      allow delete: if isAdmin();
+    }
+
+    match /storyContexts/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) && isValidStoryContext(request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) && request.resource.data.role == 'user';
+      allow delete: if isAdmin();
+    }
+  }
+}
